@@ -23,9 +23,15 @@ nab is a local, token-optimized HTTP client built for LLM pipelines. It converts
 - 1Password credential lookup with TOTP/MFA and passkey support
 - HTTP/2 multiplexing, HTTP/3 (QUIC) with 0-RTT, TLS 1.3
 - Anti-fingerprinting with Chrome/Firefox/Safari profile generation
+- Query-focused extraction (BM25-lite scoring, top-20% relevant sections)
+- Token budget enforcement (structure-aware truncation, P0-P4 priority)
+- Prefetch link graph (same-site links with eTLD+1 filtering)
+- Persistent named sessions with LRU eviction
+- CSS extractor plugins (define custom extractors in `plugins.toml`)
+- `NabError` typed error hierarchy (9 semantic variants)
 - PDF-to-markdown with table detection
 - QuickJS engine for SPA data extraction
-- Native MCP server for Claude Code integration
+- Native MCP server (protocol 2025-11-25) with structured content and output schemas
 - HTTP and SOCKS5 proxy support
 
 ## Resources

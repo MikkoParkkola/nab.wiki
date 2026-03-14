@@ -28,6 +28,9 @@ This page describes the internal architecture of nab. For the full version with 
 | `content/pdf.rs` | PDF to markdown via pdfium (heading + table detection) |
 | `content/readability.rs` | Article extraction (reader mode) |
 | `content/spa_extract.rs` | SPA data extraction (`__NEXT_DATA__`, `__NUXT__`, etc.) |
+| `content/focus.rs` | Query-focused extraction (BM25-lite scoring) |
+| `content/budget.rs` | Token budget enforcement (structure-aware truncation) |
+| `content/link_extract.rs` | Prefetch link graph extraction + eTLD+1 filtering |
 | `content/diff.rs` | Content snapshot diffing |
 | `content/snapshot_store.rs` | File-based snapshot storage (`~/.nab/snapshots/`) |
 
@@ -35,7 +38,10 @@ This page describes the internal architecture of nab. For the full version with 
 
 | Module | Purpose |
 |--------|---------|
-| `auth/cookies.rs` | Browser cookie extraction (6 browsers, AES decryption) |
+| `auth/cookies/` | Browser cookie extraction (6 browsers, AES decryption) |
+| `auth/cookies/mod.rs` | Cookie lookup, jar scanning, domain matching |
+| `auth/cookies/crypto.rs` | PBKDF2 key derivation + AES-128-CBC decryption |
+| `auth/cookies/db.rs` | SQLite helpers, `CookieRow`, domain tag matching |
 | `auth/mod.rs` | 1Password integration, credential retrieval |
 | `login.rs` | Auto-login flow with CSRF and redirect handling |
 | `mfa.rs` | MFA detection and handling (TOTP, SMS, push) |
@@ -55,7 +61,8 @@ This page describes the internal architecture of nab. For the full version with 
 | `site/wikipedia.rs` | Wikipedia via REST API |
 | `site/stackoverflow.rs` | StackOverflow via API |
 | `site/mastodon.rs` | Mastodon via ActivityPub |
-| `site/linkedin.rs` | LinkedIn via oEmbed + TLS impersonation |
+| `site/linkedin/` | LinkedIn via oEmbed + TLS impersonation (7 submodules) |
+| `site/css_extractor.rs` | CSS selector extractors via plugin config |
 | `site/instagram.rs` | Instagram via oEmbed |
 
 ### Streaming and Media
@@ -68,15 +75,22 @@ This page describes the internal architecture of nab. For the full version with 
 | `analyze/` | Video transcription (Whisper/Parakeet), vision (Claude), diarization |
 | `annotate/` | Subtitle generation and video overlay composition |
 
+### Error Handling
+
+| Module | Purpose |
+|--------|---------|
+| `error.rs` | `NabError` typed error hierarchy (9 semantic variants) |
+
 ### Other
 
 | Module | Purpose |
 |--------|---------|
+| `session.rs` | Persistent named sessions with LRU eviction (32 slots) |
 | `fingerprint/` | Browser profile generation with auto-updating versions |
 | `js_engine.rs` | QuickJS runtime (ES2020, 32MB memory limit) |
 | `fetch_bridge.rs` | Fetch API polyfill for QuickJS |
 | `form.rs` | HTML form parsing and submission |
-| `plugin/` | External plugin system (`~/.config/nab/plugins.toml`) |
+| `plugin/` | External plugin system (`~/.config/nab/plugins.toml`, supports `type = "css"`) |
 | `arena.rs` | Bumpalo arena allocator for response buffering |
 | `prefetch.rs` | Early Hints (HTTP 103) parsing |
 | `websocket.rs` | WebSocket client with JSON-RPC wrapper |

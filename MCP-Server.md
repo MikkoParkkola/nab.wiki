@@ -1,6 +1,6 @@
 # MCP Server
 
-nab ships `nab-mcp`, a native Rust MCP server for integration with Claude Code and other MCP-compatible clients. It uses the latest MCP protocol version (2025-06-18) and communicates over stdio.
+nab ships `nab-mcp`, a native Rust MCP server for integration with Claude Code and other MCP-compatible clients. It uses MCP protocol version 2025-11-25 (via rust-mcp-sdk 0.8.3) and communicates over stdio.
 
 ## Setup
 
@@ -22,7 +22,10 @@ The server binary is installed alongside `nab` when you install via `cargo insta
 
 - **Single shared client** -- All tool calls share one `AcceleratedClient` instance for connection pooling and HTTP/2 multiplexing
 - **Async Rust** -- Built on tokio with async tool handlers
-- **MCP Protocol** -- Uses `rust-mcp-sdk` with the `mcp_tool` macro for type-safe tool definitions
+- **MCP Protocol** -- Uses `rust-mcp-sdk` 0.8.3 with the `mcp_tool` macro for type-safe tool definitions
+- **Structured content** -- Tools return `structured_content` alongside human-readable text
+- **Output schemas** -- `outputSchema` on fetch, fetch_batch, auth_lookup, fingerprint, benchmark
+- **Tool annotations** -- `read_only_hint`, `destructive_hint`, `open_world_hint` on all 8 tools
 - **SSRF Protection** -- The `fetch` tool validates URLs against RFC special-use address ranges
 
 ## Available Tools
@@ -39,11 +42,20 @@ Fetch a URL and convert to clean markdown for LLM consumption.
 | `headers` | boolean | no | Include response headers |
 | `body` | boolean | no | Include body content (truncated to 4000 chars) |
 | `cookies` | string | no | Browser for cookies: `brave`, `chrome`, `firefox`, `safari` |
+| `diff` | boolean | no | Show changes since last fetch (snapshot diffing) |
+| `focus` | string | no | Query for focused extraction (BM25-lite, top-20% sections) |
+| `max_tokens` | integer | no | Token budget (structure-aware truncation, never splits blocks) |
+| `prefetch_links` | integer | no | Prefetch N same-site links from page content |
+| `session` | string | no | Named session for cookie/state persistence across calls |
 
 **Features:**
 - Automatic content conversion by Content-Type (HTML to markdown, PDF to markdown, JSON passthrough)
 - SPA data extraction (`__NEXT_DATA__`, `__NUXT__`, `__APOLLO_STATE__`)
 - Site provider routing (Twitter, Reddit, GitHub, etc.)
+- Query-focused extraction (only sections relevant to `focus` query)
+- Token budget enforcement (priority-based P0-P4 truncation)
+- Prefetch link graph (same-site with eTLD+1 filtering)
+- Persistent named sessions (LRU eviction, 32 slots)
 - Browser fingerprint spoofing
 - HTTP/2 multiplexing, Brotli/Zstd decompression
 
@@ -71,6 +83,7 @@ Submit a web form with smart field extraction.
 | `fields` | string[] | yes | Form fields as `"name=value"` pairs |
 | `csrf_selector` | string | no | CSS selector for CSRF token element |
 | `cookies` | string | no | Browser for cookies |
+| `session` | string | no | Named session for cookie persistence |
 
 Fetches the page, parses all forms, extracts hidden fields and CSRF tokens, merges user fields, and submits via POST. Returns the response body converted to markdown.
 
@@ -84,6 +97,7 @@ Auto-login to a website using 1Password credentials.
 |-----------|------|----------|-------------|
 | `url` | string | yes | Login page URL |
 | `cookies` | string | no | Browser for cookies |
+| `session` | string | no | Named session for cookie persistence |
 
 Requires 1Password CLI (`op`) installed and authenticated. Detects login form, retrieves credentials, fills and submits, handles MFA/TOTP. Returns authenticated page content.
 
