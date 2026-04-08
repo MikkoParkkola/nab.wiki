@@ -116,6 +116,48 @@ nab fetch https://example.com/status --diff
 
 Snapshots are stored in `~/.nab/snapshots/`.
 
+### Analyze media
+
+```bash
+# Download the ASR model (~600 MB, one-time)
+nab models fetch fluidaudio
+
+# Transcribe a video
+nab analyze interview.mp4
+
+# Transcribe with speaker diarization
+nab analyze interview.mp4 --diarize
+
+# Word-level timestamps
+nab analyze podcast.mp3 --word-timestamps
+```
+
+### Watch a URL for changes
+
+```bash
+# Subscribe to changes (polls every 5 minutes)
+nab watch add https://status.openai.com --interval 5m
+
+# List active watches
+nab watch list
+
+# Remove a watch
+nab watch remove <id>
+```
+
+### Get an OTP code
+
+```bash
+nab otp github.com
+```
+
+### Query-focused extraction
+
+```bash
+# Only sections relevant to "authentication"
+nab fetch https://docs.example.com --focus "authentication" --max-tokens 2000
+```
+
 ## Optional Dependencies
 
 - **ffmpeg** -- for `stream` and `analyze` commands: `brew install ffmpeg`
@@ -125,6 +167,8 @@ Snapshots are stored in `~/.nab/snapshots/`.
 ## Next Steps
 
 - [CLI Reference](CLI-Reference) -- All commands and flags
+- [Media Transcription](Media-Transcription) -- FluidAudio ASR and diarization
+- [URL Watching](URL-Watching) -- Monitor URLs for changes
 - [Site Providers](Site-Providers) -- Platform-specific extractors
 - [Cookie Authentication](Cookie-Authentication) -- How cookie injection works
 - [MCP Server](MCP-Server) -- Claude Code integration

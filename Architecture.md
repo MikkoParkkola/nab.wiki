@@ -6,6 +6,7 @@ This page describes the internal architecture of nab. For the full version with 
 
 - **Token-optimized for LLM consumption** -- Markdown output by default (25x savings vs HTML)
 - **Zero-friction authentication** -- Auto-detect browser cookies and 1Password credentials
+- **On-device inference** -- ASR, OCR, and diarization run locally on Apple Neural Engine
 - **HTTP performance** -- HTTP/2 multiplexing, HTTP/3 (QUIC) 0-RTT, TLS 1.3, modern compression
 - **Anti-fingerprinting** -- Realistic browser profiles to avoid bot detection
 
@@ -65,8 +66,25 @@ This page describes the internal architecture of nab. For the full version with 
 | `stream/` | HLS/DASH streaming with provider-specific extractors |
 | `stream/providers/` | Yle, NRK, SVT, DR, and generic providers |
 | `stream/backends/` | Native HLS parser, ffmpeg subprocess, streamlink |
-| `analyze/` | Video transcription (Whisper/Parakeet), vision (Claude), diarization |
+| `analyze/` | ASR pipeline via `AsrBackend` trait (FluidAudio, sherpa-onnx, whisper-rs) |
+| `analyze/fluidaudio.rs` | FluidAudio subprocess backend (Parakeet TDT v3, Apple Neural Engine) |
+| `analyze/diarize.rs` | Speaker diarization via PyAnnote community-1 + WeSpeaker embeddings |
 | `annotate/` | Subtitle generation and video overlay composition |
+
+### URL Watching
+
+| Module | Purpose |
+|--------|---------|
+| `watch/` | URL monitoring subsystem |
+| `watch/poller.rs` | Conditional GET polling with adaptive backoff |
+| `watch/diff.rs` | Text, semantic, and DOM diff engines |
+| `watch/store.rs` | Watch state persistence (`~/.local/share/nab/watches/`) |
+
+### OCR
+
+| Module | Purpose |
+|--------|---------|
+| `content/ocr.rs` | Apple Vision OCR engine (15 languages, Neural Engine accelerated) |
 
 ### Other
 
@@ -105,9 +123,10 @@ nab fetch https://example.com
 
 1. **New site provider** -- Implement the `SiteProvider` trait in `site/`
 2. **New streaming provider** -- Implement `StreamProvider` in `stream/providers/`
-3. **New auth method** -- Extend `CredentialRetriever` in `auth/`
-4. **New fingerprint** -- Add a profile function in `fingerprint/mod.rs`
-5. **External plugin** -- Add to `~/.config/nab/plugins.toml`
+3. **New ASR backend** -- Implement the `AsrBackend` trait in `analyze/`
+4. **New auth method** -- Extend `CredentialRetriever` in `auth/`
+5. **New fingerprint** -- Add a profile function in `fingerprint/mod.rs`
+6. **External plugin** -- Add to `~/.config/nab/plugins.toml`
 
 ## Performance Characteristics
 

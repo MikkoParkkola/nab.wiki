@@ -37,6 +37,9 @@ Fetch a URL and convert to clean markdown. This is the primary command.
 | `--batch <file>` | | | Batch fetch URLs from file |
 | `--parallel <n>` | | `5` | Max concurrent requests for batch mode |
 | `--diff` | | | Show changes since last fetch |
+| `--focus <query>` | | | BM25-lite query-focused extraction |
+| `--max-tokens <n>` | | | Structure-aware token budget (never splits mid-block) |
+| `--session <name>` | | | Persistent named session with cookie store |
 
 ### `nab spa <url>`
 
@@ -101,18 +104,24 @@ Stream media from Nordic and generic providers.
 
 Supported providers: Yle Areena, NRK, SVT Play, DR TV, and generic HLS/DASH.
 
-### `nab analyze <video>`
+### `nab analyze <file>`
 
-Multimodal video analysis with transcription and vision.
+Transcribe and diarize audio/video files. Default backend on macOS arm64 is FluidAudio (Parakeet TDT v3 on Apple Neural Engine).
 
 | Flag | Short | Default | Description |
 |------|-------|---------|-------------|
+| `--diarize` | | | Enable speaker diarization (PyAnnote community-1) |
+| `--language <bcp47>` | | | Force language hint (e.g., `fi`, `de`, `ja`) |
+| `--word-timestamps` | | | Word-level timestamps with per-word confidence |
+| `--active-reading` | | | Use MCP sampling to look up references in the transcript |
+| `--include-embeddings` | | | Export 256-dim WeSpeaker speaker embeddings |
 | `--audio-only` | | | Skip visual analysis |
-| `--diarize` | | | Enable speaker diarization |
 | `--format <fmt>` | `-f` | `json` | Output: `json`, `markdown`, `srt` |
 | `--output <path>` | `-o` | | Output file |
 | `--dgx` | | | Offload to DGX Spark |
 | `--api-key <key>` | | | Claude API key (or `ANTHROPIC_API_KEY` env) |
+
+See [Media Transcription](Media-Transcription) for backend details and performance numbers.
 
 ### `nab annotate <video> <output>`
 
@@ -154,7 +163,38 @@ Run validation tests against real websites (example.com, httpbin.org, cloudflare
 
 ### `nab otp <domain>`
 
-Retrieve OTP/TOTP code from 1Password for the given domain.
+Retrieve OTP/TOTP code from 1Password for the given domain. See [OTP and Authentication](OTP-and-Authentication).
+
+### `nab watch <subcommand>`
+
+Monitor URLs for changes and push notifications via MCP subscribable resources. See [URL Watching](URL-Watching).
+
+| Subcommand | Description |
+|------------|-------------|
+| `add <url>` | Create a new watch |
+| `list` | List active watches |
+| `remove <id>` | Remove a watch |
+| `logs <id>` | Show change history for a watch |
+
+Flags for `nab watch add`:
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--interval <duration>` | `1h` | Polling interval (`5m`, `1h`, `24h`) |
+| `--selector <css>` | none | CSS selector to scope diff to one element |
+| `--notify-on <kind>` | `any` | `any`, `regression`, `semantic` |
+| `--diff <kind>` | `semantic` | `text`, `semantic`, `dom` |
+
+### `nab models <subcommand>`
+
+Manage inference model binaries.
+
+| Subcommand | Description |
+|------------|-------------|
+| `fetch <name>` | Download model binaries (e.g., `fluidaudio`) |
+| `list` | Show installed model versions |
+| `update <name>` | Check for upstream updates |
+| `verify <name>` | Checksum and smoke test |
 
 ### `nab cookies export <domain>`
 
