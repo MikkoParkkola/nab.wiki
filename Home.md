@@ -14,7 +14,7 @@ nab is a single Rust binary that does three things: it **fetches** any URL as cl
 - **[Site Providers](Site-Providers)** -- Specialized extractors for 11 platforms
 - **[Cookie Authentication](Cookie-Authentication)** -- How browser cookie injection works
 - **[1Password Integration](1Password-Integration)** -- Credential lookup, TOTP, and passkeys
-- **[MCP Server](MCP-Server)** -- nab-mcp setup and tool reference (11 tools, MCP 2025-11-25)
+- **[MCP Server](MCP-Server)** -- nab-mcp setup and tool reference (12 tools, MCP 2025-11-25)
 - **[Anti-Fingerprinting](Anti-Fingerprinting)** -- How browser fingerprint spoofing works
 - **[Google Workspace](Google-Workspace)** -- Docs, Sheets, and Slides extraction
 - **[Architecture](Architecture)** -- Internal design and module organization
@@ -32,7 +32,7 @@ nab is a single Rust binary that does three things: it **fetches** any URL as cl
 - HTTP/2 multiplexing, HTTP/3 (QUIC) with 0-RTT, TLS 1.3
 - Anti-fingerprinting with Chrome/Firefox/Safari profile generation
 - PDF-to-markdown with table detection
-- MCP 2025-11-25 server with 11 tools, 3 prompts, subscribable resources, sampling, Streamable HTTP
+- MCP 2025-11-25 server with 12 tools, 4 prompts, subscribable resources, sampling, Streamable HTTP
 
 ## Resources
 

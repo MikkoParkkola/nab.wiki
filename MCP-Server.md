@@ -37,8 +37,8 @@ Binds to localhost by default. Origin checks and `MCP-Protocol-Version` header v
 
 | Capability | Status |
 |-----------|--------|
-| Tools | 11 tools with structured output schemas, annotations, validation errors |
-| Prompts | 3 prompts (`fetch-and-extract`, `multi-page-research`, `authenticated-fetch`, `match-speakers-with-hebb`) |
+| Tools | 12 tools with structured output schemas, annotations, validation errors |
+| Prompts | 4 prompts (`fetch-and-extract`, `multi-page-research`, `authenticated-fetch`, `match-speakers-with-hebb`) |
 | Resources | 2 static + N dynamic watch resources, all subscribable |
 | Logging | `notifications/message` with RFC 5424 levels |
 | Sampling | nab calls back to the host LLM for active reading, focus extraction, form auto-fill |
