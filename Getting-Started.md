@@ -1,174 +1,81 @@
 # Getting Started
 
-## Installation
+## Install
 
-### Homebrew (macOS / Linux)
+Homebrew:
 
 ```bash
 brew tap MikkoParkkola/tap
 brew install nab
 ```
 
-### From crates.io (requires Rust 1.93+)
-
-```bash
-cargo install nab
-```
-
-### Pre-built binary
+Ready-made binary, if you have `cargo-binstall`:
 
 ```bash
 cargo binstall nab
 ```
 
-Or download from [GitHub Releases](https://github.com/MikkoParkkola/nab/releases):
-
-| Platform | Binary |
-|----------|--------|
-| macOS Apple Silicon | `nab-aarch64-apple-darwin` |
-| macOS Intel | `nab-x86_64-apple-darwin` |
-| Linux x86_64 | `nab-x86_64-unknown-linux-gnu` |
-| Linux ARM64 | `nab-aarch64-unknown-linux-gnu` |
-| Windows x64 | `nab-x86_64-pc-windows-msvc.exe` |
-
-### From source
+From source, with Rust 1.95 or newer:
 
 ```bash
-git clone https://github.com/MikkoParkkola/nab.git
-cd nab && cargo install --path .
+cargo install nab
 ```
 
-## Basic Usage
+Binaries for macOS, Linux and Windows are on the [releases page](https://github.com/MikkoParkkola/nab/releases/latest). The README lists [the file for each platform and how to verify a download](https://github.com/MikkoParkkola/nab/blob/main/README.md#installation).
 
-### Fetch a page as markdown
+Check the result:
 
 ```bash
+nab --version
+nab doctor
+```
+
+`nab doctor` shows whether you have more than one copy of nab and which one runs.
+
+## First fetches
+
+```bash
+# A page as markdown
 nab fetch https://example.com
-```
 
-### Fetch with browser cookies
+# Save it to a file
+nab fetch https://example.com -o page.md
 
-```bash
-# Auto-detect default browser
-nab fetch https://github.com/notifications --cookies auto
+# Only the sections about one topic, within a token limit
+nab fetch https://example.com/docs --focus "authentication" --max-output-tokens 2000
 
-# Force a specific browser
-nab fetch https://github.com/notifications --cookies brave
-```
-
-### Use 1Password credentials
-
-```bash
-nab fetch https://internal.company.com --1password
-```
-
-### PDF extraction
-
-```bash
-nab fetch https://example.com/report.pdf
-nab fetch https://arxiv.org/pdf/2301.00001 -o paper.md
-```
-
-### Output formats
-
-```bash
-# Default human-readable output
-nab fetch https://example.com --format full
-
-# Minimal output (STATUS SIZE TIME)
-nab fetch https://example.com --format compact
-
-# JSON output
-nab fetch https://example.com --format json
-
-# Raw HTML (skip markdown conversion)
-nab fetch https://example.com --raw-html
-```
-
-### Save to file
-
-```bash
-nab fetch https://example.com -o output.md
-```
-
-### Custom HTTP method and data
-
-```bash
-nab fetch https://api.example.com -X POST -d '{"key": "value"}'
-```
-
-### Batch fetching
-
-```bash
-# From comma-separated URLs
-nab bench "https://example.com,https://httpbin.org/get" -i 5
-
-# From a file (one URL per line, # comments allowed)
-nab fetch https://example.com --batch urls.txt --parallel 10
-```
-
-### Content diff tracking
-
-```bash
-# Show what changed since the last fetch
+# What changed since the last time you used --diff on this page
 nab fetch https://example.com/status --diff
+
+# Several pages as one document
+nab context https://example.com https://example.org
+
+# A list of URLs from a file, one per line
+nab fetch --batch urls.txt --parallel 8
 ```
 
-Snapshots are stored in `~/.nab/snapshots/`.
+By default `nab fetch` uses the cookies of your default browser for the site it fetches. Add `--cookies none` to send none. See [Cookie Authentication](Cookie-Authentication).
 
-### Analyze media
+nab refuses private and internal network addresses unless you allow them. Use `--allow-private-ip <CIDR>` for one range.
+
+## Pages that need JavaScript
+
+`nab fetch` does not start a browser. If a page comes back nearly empty, try `nab spa <url>`, which looks for the data inside the page. To render the page for real, start Chrome on the same machine with remote debugging and give nab its address:
 
 ```bash
-# Download the ASR model (~600 MB, one-time)
-nab models fetch fluidaudio
-
-# Transcribe a video
-nab analyze interview.mp4
-
-# Transcribe with speaker diarization
-nab analyze interview.mp4 --diarize
-
-# Word-level timestamps
-nab analyze podcast.mp3 --word-timestamps
+nab browser https://example.com --cdp-url 'ws://127.0.0.1:9222/devtools/browser/<id>'
 ```
 
-### Watch a URL for changes
+## Optional programs
 
-```bash
-# Subscribe to changes (polls every 5 minutes)
-nab watch add https://status.openai.com --interval 5m
+| Program | Needed for |
+|---------|------------|
+| ffmpeg | Transcribing video and audio (all but WAV files), and some streams |
+| yt-dlp | Transcribing a media URL with `nab fetch` |
+| [1Password CLI](https://developer.1password.com/docs/cli/get-started/) | `nab login`, `nab auth` and 1Password codes in `nab otp` |
 
-# List active watches
-nab watch list
+## Next
 
-# Remove a watch
-nab watch remove <id>
-```
-
-### Get an OTP code
-
-```bash
-nab otp github.com
-```
-
-### Query-focused extraction
-
-```bash
-# Only sections relevant to "authentication"
-nab fetch https://docs.example.com --focus "authentication" --max-tokens 2000
-```
-
-## Optional Dependencies
-
-- **ffmpeg** -- for `stream` and `analyze` commands: `brew install ffmpeg`
-- **1Password CLI** -- for credential integration: [Install guide](https://developer.1password.com/docs/cli/get-started/)
-- **pdfium** -- for PDF extraction (bundled with Chromium, or via pypdfium2)
-
-## Next Steps
-
-- [CLI Reference](CLI-Reference) -- All commands and flags
-- [Media Transcription](Media-Transcription) -- FluidAudio ASR and diarization
-- [URL Watching](URL-Watching) -- Monitor URLs for changes
-- [Site Providers](Site-Providers) -- Platform-specific extractors
-- [Cookie Authentication](Cookie-Authentication) -- How cookie injection works
-- [MCP Server](MCP-Server) -- Claude Code integration
+- [CLI Reference](CLI-Reference)
+- [MCP Server](MCP-Server), to use nab from an AI client
+- [Getting started guide in the repository](https://github.com/MikkoParkkola/nab/blob/main/docs/getting-started.md)

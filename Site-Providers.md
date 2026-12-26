@@ -1,144 +1,54 @@
 # Site Providers
 
-nab detects URLs for 11 platforms and routes them to specialized extractors. These providers use official APIs or structured data instead of scraping HTML, producing cleaner and more token-efficient output.
+For some sites nab has its own reader. It uses the site's API or the data inside the page instead of converting the whole page. You do not need an option: `nab fetch <url>` picks the reader from the URL. If a reader fails, nab fetches the page in the ordinary way. If the site refuses the reader, nab tells you so.
 
-## How It Works
+| Site | Pages |
+|------|-------|
+| X / Twitter | Single posts |
+| Reddit | Posts with comments |
+| Hacker News | Items and front page |
+| GitHub | Issues, pull requests and a repository's README |
+| Stack Overflow | Questions with top answers |
+| Bluesky | Profiles and posts |
+| Mastodon | Posts (`/@user/<number>`) on a list of known servers |
+| Instagram | Posts and reels (basic details) |
+| LinkedIn | Posts and articles. Profiles, companies and activity need your browser's cookies |
+| YouTube | Video details, when the video is not transcribed |
+| Wikipedia | Articles |
+| Substack | Articles |
+| LessWrong and GreaterWrong | Posts |
+| Yle Areena, SVT Play, NRK TV, DR TV | Programme details and episode lists |
+| Google Docs, Sheets, Slides | See [Google Workspace](Google-Workspace) |
 
-When you run `nab fetch <url>`, the `SiteRouter` checks the URL against all registered providers. If a match is found, the provider handles the request directly. If no provider matches, nab falls back to standard HTML fetch with markdown conversion.
+A YouTube URL is first treated as media and transcribed, if the tools for that are installed. Add `--no-transcribe` to get the video details. See [Media Transcription](Media-Transcription).
 
-## Providers
+A request you shape yourself, with `-X`, `--data` or `--add-header`, goes straight to the URL and skips the readers.
 
-### Twitter / X
+Reading X Articles (`x.com/i/article/...`) is experimental and needs a build with the `browser` feature. See the [README](https://github.com/MikkoParkkola/nab/blob/main/README.md#site-providers).
 
-**Patterns:** `x.com/*/status/*`, `twitter.com/*/status/*`
+## Change or add a reader
 
-**Method:** FxTwitter API -- fetches tweet content including text, media descriptions, and engagement counts without requiring authentication.
-
-```bash
-nab fetch https://x.com/user/status/1234567890
-```
-
-### Reddit
-
-**Patterns:** `reddit.com/r/*/comments/*`
-
-**Method:** Reddit JSON API (appends `.json` to the URL). Returns post content, comments, and metadata.
-
-```bash
-nab fetch https://www.reddit.com/r/rust/comments/abc123/post_title/
-```
-
-### Hacker News
-
-**Patterns:** `news.ycombinator.com/item?id=*`
-
-**Method:** Firebase API (`hacker-news.firebaseio.com`). Fetches the story and comment tree.
+Most readers are small rule files. List them, or copy them to `~/.config/nab/sites/` to edit:
 
 ```bash
-nab fetch https://news.ycombinator.com/item?id=12345678
+nab rules list
+nab rules export
 ```
 
-### GitHub
+Your own file wins over the built-in one.
 
-**Patterns:** `github.com/*/*/issues/*`, `github.com/*/*/pull/*`
-
-**Method:** GitHub REST API. Extracts issue/PR title, body, labels, and comments.
-
-```bash
-nab fetch https://github.com/rust-lang/rust/issues/12345
-```
-
-### Google Workspace
-
-**Patterns:** `docs.google.com/document/d/*`, `docs.google.com/spreadsheets/d/*`, `docs.google.com/presentation/d/*`
-
-**Method:** Google Export API + OOXML parsing. Requires browser cookies for authentication. See [Google Workspace](Google-Workspace) for details.
-
-```bash
-nab fetch --cookies brave "https://docs.google.com/document/d/DOCID/edit"
-```
-
-### YouTube
-
-**Patterns:** `youtube.com/watch?v=*`, `youtu.be/*`
-
-**Method:** oEmbed API. Returns video title, author, and embed information.
-
-```bash
-nab fetch https://www.youtube.com/watch?v=dQw4w9WgXcQ
-```
-
-### Wikipedia
-
-**Patterns:** `*.wikipedia.org/wiki/*`
-
-**Method:** Wikipedia REST API. Returns article content in a clean format.
-
-```bash
-nab fetch https://en.wikipedia.org/wiki/Rust_(programming_language)
-```
-
-### StackOverflow
-
-**Patterns:** `stackoverflow.com/questions/*`
-
-**Method:** StackOverflow API. Returns question, accepted answer, and top answers.
-
-```bash
-nab fetch https://stackoverflow.com/questions/12345/question-title
-```
-
-### Mastodon
-
-**Patterns:** `*/users/*/statuses/*` (ActivityPub endpoints)
-
-**Method:** ActivityPub protocol. Fetches toot content from any Mastodon-compatible instance.
-
-```bash
-nab fetch https://mastodon.social/users/user/statuses/12345
-```
-
-### LinkedIn
-
-**Patterns:** `linkedin.com/posts/*`
-
-**Method:** oEmbed API + TLS fingerprint impersonation (via rquest/BoringSSL). LinkedIn rejects non-browser TLS handshakes with HTTP 999, so nab uses Chrome TLS fingerprint emulation for this provider.
-
-```bash
-nab fetch https://www.linkedin.com/posts/user_topic-activity-12345
-```
-
-### Instagram
-
-**Patterns:** `instagram.com/p/*`, `instagram.com/reel/*`
-
-**Method:** oEmbed API. Returns post metadata and embed information.
-
-```bash
-nab fetch https://www.instagram.com/p/ABC123/
-```
-
-## Plugin System
-
-You can extend nab with custom site providers via the plugin system. Plugins are external binaries that receive a URL as JSON on stdin and return markdown on stdout.
-
-Configure in `~/.config/nab/plugins.toml`:
+To pick out part of a page with CSS selectors, add an entry to `~/.config/nab/plugins.toml`:
 
 ```toml
 [[plugins]]
-name = "my-provider"
-binary = "/usr/local/bin/nab-plugin-example"
-patterns = ["example\\.com/.*"]
-```
+name = "internal-wiki"
+type = "css"
+patterns = ["wiki\\.example\\.com/.*"]
 
-**Input (JSON on stdin):**
-```json
-{"url": "https://example.com/page"}
-```
+[plugins.content]
+selector = "div.wiki-content"
+remove = ["nav.breadcrumbs"]
 
-**Output (JSON on stdout):**
-```json
-{"markdown": "# Page\n\nContent...", "metadata": {"title": "Page"}}
+[plugins.metadata]
+title = "h1.page-title"
 ```
-
-See [Architecture](Architecture) for more on extension points.

@@ -1,71 +1,33 @@
 # URL Watching
 
-`nab watch` turns any URL into a subscribable resource. MCP clients receive `notifications/resources/updated` when content changes. It works like RSS for the entire web.
+`nab watch` keeps a list of pages and records when they change.
 
-## Quick Start
+**The checks run inside the MCP server.** `nab watch add` saves the watch and takes the first copy of the page, but nothing is checked while no `nab-mcp` is running. See [MCP Server](MCP-Server).
 
 ```bash
-# Monitor a URL (polls every 5 minutes)
-nab watch add https://status.openai.com --interval 5m
+# Check every 10 minutes (the default is every hour)
+nab watch add https://example.com/status --interval 10m
 
-# Scope changes to a specific element
-nab watch add https://example.com/pricing --interval 1h --selector "table.pricing"
+# Look at one part of the page only
+nab watch add https://example.com/pricing --selector "table.pricing"
 
-# Only notify on regressions
-nab watch add https://api.openai.com/status --interval 5m --notify-on regression
-
-# List active watches
 nab watch list
-
-# View change history
 nab watch logs <id>
-
-# Remove a watch
 nab watch remove <id>
 ```
 
-## Per-Watch Options
+`nab watch logs` lists the saved copies with time, size and checksum. It does not show the text that changed. To see that, use `nab fetch <url> --diff`.
 
-| Flag | Default | Description |
-|------|---------|-------------|
-| `--interval <duration>` | `1h` | Polling interval (`5m`, `1h`, `24h`) |
-| `--selector <css>` | none | CSS selector to scope diff to one element |
-| `--notify-on <kind>` | `any` | `any`, `regression`, `semantic` |
-| `--diff <kind>` | `semantic` | `text`, `semantic`, `dom` |
+## Notifications
 
-## Diff Kinds
+Each watch is an MCP resource, `nab://watch/<id>`. A client that subscribes to it gets `notifications/resources/updated` when the page changes. Clients can also manage watches with the tools `watch_create`, `watch_list` and `watch_remove`.
 
-| Kind | Description |
-|------|-------------|
-| `text` | Line-by-line text diff |
-| `semantic` | Structural diff that ignores whitespace and formatting changes |
-| `dom` | DOM tree diff (for HTML pages) |
+## Good to know
 
-## How It Works
+- Any difference in the watched part counts as a change. If a page has changing dates or adverts, use `--selector`.
+- `--diff-kind` accepts `text`, `semantic` and `dom`, but all three detect changes in the same way in this version.
+- nab asks the server whether the page has changed since the last check, so an unchanged page often costs very little.
+- If the site answers 429 or 503, nab doubles the interval, up to 24 hours.
+- After five errors in a row the watch is muted. `nab watch list` shows this. Remove the watch and add it again to restart it.
 
-1. **Polling** -- nab periodically fetches the URL at the configured interval
-2. **Conditional GETs** -- Uses `If-None-Match` and `If-Modified-Since` headers, so 304 responses cost effectively nothing
-3. **Diff** -- Compares the new content against the stored snapshot using the configured diff kind
-4. **Notification** -- If the content changed, MCP clients subscribed to the resource receive `notifications/resources/updated`
-5. **Auto-mute** -- Watches with 5 consecutive failures are automatically muted
-6. **Adaptive backoff** -- 429 and 503 responses trigger exponential backoff
-
-## MCP Integration
-
-Every watch is exposed as a `nab://watch/<id>` subscribable resource. MCP clients call `resources/subscribe` to receive change notifications.
-
-Three MCP tools manage watches:
-
-| Tool | Description |
-|------|-------------|
-| `watch_create` | Create a new watch |
-| `watch_list` | List all active watches |
-| `watch_remove` | Remove a watch by ID |
-
-See [MCP Server](MCP-Server) for full tool parameters.
-
-## Storage
-
-Watch state is persisted in `~/.local/share/nab/watches/`.
-
-See also: [CLI Reference](CLI-Reference) | [MCP Server](MCP-Server)
+Watches are stored in `~/.local/share/nab/watches/` on Linux and in `~/Library/Application Support/nab/watches/` on macOS.

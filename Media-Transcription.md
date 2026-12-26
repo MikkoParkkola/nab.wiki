@@ -1,102 +1,54 @@
 # Media Transcription
 
-`nab analyze` transcribes audio and video files locally using on-device multilingual ASR with speaker diarization. No API keys required.
+nab turns speech in audio and video files into text on your own machine, without an API key.
 
-## Quick Start
+## What you need
+
+- A Mac with Apple Silicon. The standard builds have no speech backend for other systems.
+- The speech program FluidAudio. `nab models fetch fluidaudio` downloads its source and builds it, so you need `git` and Apple's Swift tools.
+- `ffmpeg` for everything except WAV files, and `yt-dlp` for media URLs.
+
+On other systems, build nab from source with the feature `analyze-sherpa` or `analyze-whisper`, then run `nab models fetch sherpa-onnx` or `nab models fetch whisper`.
+
+## Transcribe a file
 
 ```bash
-# Download the ASR model (~600 MB, one-time)
 nab models fetch fluidaudio
 
-# Transcribe a video
 nab analyze interview.mp4
-
-# Transcribe with speaker diarization
 nab analyze interview.mp4 --diarize
-
-# Word-level timestamps
-nab analyze podcast.mp3 --word-timestamps
-
-# Force a language
-nab analyze talk.mp4 --language fi
-
-# Output as SRT subtitles
 nab analyze talk.mp4 --format srt -o talk.srt
 ```
 
-## Backends
+`--diarize` marks who is speaking. The output is JSON unless you choose `markdown` or `srt`. The JSON includes the time of each word.
 
-The default backend on macOS arm64 is **FluidAudio**, which runs Parakeet TDT v3 on the Apple Neural Engine.
+## Transcribe a URL
 
-| Backend | Platform | Languages | Diarization |
-|---------|----------|-----------|-------------|
-| `fluidaudio` (default on macOS arm64) | macOS arm64 | 25 EU languages, +zh/ja/ko/vi via Qwen3-ASR | PyAnnote community-1 |
-| `sherpa-onnx` (Phase 3) | Linux/x86, macOS, Windows | Parakeet ONNX, 25+ langs | sherpa-onnx pyannote-seg-3.0 |
-| `whisper-rs` (Phase 3) | Universal fallback | whisper-large-v3-turbo, 99 langs | none |
-
-## Performance
-
-Real numbers from a 2 h 09 m English audio file on MacBook Pro M-series:
-
-| Metric | Value |
-|--------|-------|
-| Wall time | 59.6 s |
-| Realtime factor | 131x |
-| FluidAudio mean confidence | 97.18 % |
-| Audio extraction (ffmpeg) | ~650x realtime |
-
-## Speaker Diarization
-
-The `--diarize` flag enables speaker identification via FluidAudio + PyAnnote community-1. Each segment is tagged with a speaker label.
+`nab fetch` recognises media addresses, such as YouTube, Vimeo, SoundCloud and direct links to audio or video files, and returns the transcript as markdown:
 
 ```bash
-nab analyze meeting.mp4 --diarize
+nab fetch "https://www.youtube.com/watch?v=<id>"
+nab fetch https://example.com/episode.mp3 --language fi
 ```
 
-### Speaker Embedding Export
+Speakers are separated by default; `--no-diarize` turns that off. `--no-transcribe` fetches the page instead. If the transcription fails, nab fetches the page as usual.
 
-The `--include-embeddings` flag exports 256-dimensional WeSpeaker vectors per speaker turn. These can be matched against a voiceprint database (e.g., hebb) to resolve speaker labels to names.
+## Speed
+
+One measurement from the [README](https://github.com/MikkoParkkola/nab/blob/main/README.md#analyze): an English recording of 2 h 09 min took 59.6 seconds on a MacBook Pro with an M-series chip, about 131 times faster than real time. Your speed depends on the machine and the recording.
+
+## From an AI client
+
+The `analyze` tool of the [MCP server](MCP-Server) takes a local file. It has options the command line does not:
+
+- `language`: a language hint, such as `fi`
+- `include_embeddings`: with `diarize`, adds a voice vector for each speaker turn
+- `active_reading`: asks the client's model to find references in the transcript, looks them up and adds footnotes. The client must support MCP sampling
+
+## Manage models
 
 ```bash
-nab analyze interview.mp4 --diarize --include-embeddings
+nab models list
+nab models update fluidaudio
+nab models verify
 ```
-
-## Active Reading
-
-The `--active-reading` flag uses MCP sampling to ask the host LLM to identify references mentioned in the transcript. Lookups are inlined as footnotes in the output.
-
-```bash
-nab analyze interview.mp4 --active-reading
-```
-
-This requires an MCP client that supports the `sampling/createMessage` capability (e.g., Claude Code).
-
-## Model Management
-
-```bash
-nab models list                    # show installed models
-nab models fetch fluidaudio        # download FluidAudio binary + Parakeet weights
-nab models update fluidaudio       # check for upstream updates
-nab models verify fluidaudio       # checksum + smoke test
-```
-
-Models are stored in `~/.local/share/nab/models/`.
-
-## Output Formats
-
-| Format | Flag | Description |
-|--------|------|-------------|
-| JSON | `--format json` (default) | Structured output with segments, timestamps, confidence, metadata |
-| Markdown | `--format markdown` | Human-readable transcript |
-| SRT | `--format srt` | SubRip subtitle format |
-
-## MCP Tool
-
-The `analyze` tool is available in the MCP server with full structured output. See [MCP Server](MCP-Server) for parameters.
-
-## Prerequisites
-
-- **ffmpeg** -- Required for audio extraction: `brew install ffmpeg`
-- **FluidAudio model** -- Download via `nab models fetch fluidaudio`
-
-See also: [CLI Reference](CLI-Reference) | [Architecture](Architecture)

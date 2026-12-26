@@ -1,111 +1,33 @@
 # OTP and Authentication
 
-nab provides three commands for authentication workflows: `nab otp` for TOTP codes, `nab login` for auto-login, and `nab auth` for credential lookup. All use 1Password CLI as the credential backend.
+## Which way to log in
 
-## Prerequisites
+| Situation | Use |
+|-----------|-----|
+| You are logged in to the site in your browser | [`--cookies`](Cookie-Authentication) |
+| The site has a login form and the login is in 1Password | [`nab login`](1Password-Integration) |
+| The site uses HTTP Basic login | [`nab fetch --1password`](1Password-Integration) |
+| The login goes through another site, a passkey or a CAPTCHA | Log in with your browser, then use `--cookies` |
+| An AI client needs to stay logged in | The `login` tool of the [MCP server](MCP-Server) with a `session` name |
 
-Install the 1Password CLI and authenticate:
-
-```bash
-brew install 1password-cli
-op signin
-```
-
-## `nab otp` -- Retrieve TOTP Codes
-
-Get the current TOTP code for any domain stored in 1Password:
+## Get a one-time code
 
 ```bash
 nab otp github.com
-nab otp slack.com
-nab otp aws.amazon.com
 ```
 
-This calls `op item get --otp` under the hood. The domain is matched against 1Password entries by URL.
+nab looks in this order and prints the first code it finds:
 
-### MCP Usage
+1. The one-time code saved with the login in 1Password. This needs the [1Password CLI](https://developer.1password.com/docs/cli/get-started/), signed in.
+2. Text messages, through Beeper.
+3. Email, through Gmail.
 
-From Claude Code or another MCP client, the `auth_lookup` tool can check TOTP availability for a URL. The actual OTP retrieval is handled automatically during `login` flows.
+Steps 2 and 3 work only if you have a command line MCP client set up with Beeper and Gmail servers. Without it they find nothing.
 
-## `nab login` -- Auto-Login
+## During a login
 
-Automatically log in to a website using 1Password credentials with CSRF and MFA handling:
+When a site asks for a code after the password, `nab login` uses the one-time code of the same 1Password login. If that login has none, it tries text messages and email as above. It cannot approve a prompt in a phone app.
 
-```bash
-# Basic auto-login
-nab login https://internal.company.com --1password
+## In an AI client
 
-# Save session cookies for future requests
-nab login https://internal.company.com --1password --save-session
-```
-
-The login flow:
-
-1. Fetches the login page
-2. Detects login form fields
-3. Retrieves credentials from 1Password
-4. Extracts hidden fields and CSRF tokens
-5. Submits the form
-6. Handles MFA/2FA challenges (TOTP auto-fill, SMS/email notification, push wait)
-7. Returns the authenticated page content
-
-### Persistent Sessions
-
-With `--save-session`, login cookies are stored and reused for subsequent `nab fetch` calls using the `--session` flag:
-
-```bash
-nab login https://example.com --1password --save-session
-nab fetch https://example.com/dashboard --session default
-```
-
-Sessions are stored in `~/.nab/sessions/`.
-
-## `nab auth` -- Credential Lookup
-
-Check what credentials are available for a URL without exposing secrets:
-
-```bash
-nab auth https://github.com
-```
-
-Shows: title, username, TOTP availability, and passkey credential ID (if present). Passwords are displayed as `[present]` and never printed.
-
-## MFA Handling
-
-nab detects MFA challenges during login and handles them automatically:
-
-| MFA Type | Method |
-|----------|--------|
-| TOTP | Auto-filled from 1Password |
-| SMS | Notification via Pushover/Telegram |
-| Email | Notification via Pushover/Telegram |
-| Push | Waits for approval |
-
-Configure notification delivery:
-
-```bash
-# Pushover
-export PUSHOVER_USER=your_user_key
-export PUSHOVER_TOKEN=your_app_token
-
-# Telegram
-export TELEGRAM_BOT_TOKEN=your_bot_token
-export TELEGRAM_CHAT_ID=your_chat_id
-```
-
-## Passkey / WebAuthn
-
-nab supports native passkey authentication via 1Password. When a site requires WebAuthn, nab can use passkey credentials stored in 1Password. This requires matching credentials with a `passkey_credential_id`.
-
-## MCP Tools
-
-| Tool | Description |
-|------|-------------|
-| `auth_lookup` | Search for credentials matching a URL |
-| `login` | Full auto-login flow with TOTP support |
-
-### Elicitation
-
-The MCP server supports interactive credential input via elicitation (form mode) and OAuth/SSO redirects (URL mode) for Google, GitHub, Microsoft, Apple, Facebook, and 8 more providers.
-
-See also: [1Password Integration](1Password-Integration) | [Cookie Authentication](Cookie-Authentication) | [MCP Server](MCP-Server)
+If no login is saved, the `login` tool can ask you for the user name and then open a page on your own machine for the password. This works when the client runs `nab-mcp` locally and supports opening a URL for the user. For a sign-in with another provider the tool sends you to your browser, and nab does not see the result.

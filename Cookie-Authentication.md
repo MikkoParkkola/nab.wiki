@@ -1,76 +1,53 @@
 # Cookie Authentication
 
-nab reads your existing browser cookies and injects them into HTTP requests, letting you access authenticated content without login flows or API keys.
-
-## Supported Browsers
-
-| Browser | Platform | Storage Format |
-|---------|----------|---------------|
-| Brave | macOS | SQLite + AES-128-CBC (Keychain) |
-| Chrome | macOS | SQLite + AES-128-CBC (Keychain) |
-| Firefox | macOS | SQLite (profiles directory) |
-| Safari | macOS | Binary cookies file |
-| Edge | macOS | SQLite + AES-128-CBC (Keychain) |
-| Dia | macOS | SQLite |
-
-## Usage
+nab can read the cookies in your browser and send them with a request. That way it can fetch pages you are already logged in to.
 
 ```bash
-# Auto-detect your default browser
-nab fetch https://github.com/notifications --cookies auto
+# Default browser (this is also what happens without the option)
+nab fetch https://github.com/notifications
 
-# Specify a browser explicitly
+# A specific browser
 nab fetch https://github.com/notifications --cookies brave
 
-# Disable cookies entirely
+# No cookies
 nab fetch https://example.com --cookies none
 ```
 
-The `--cookies` flag defaults to `auto`, which detects your system's default browser.
+## Browsers
 
-## How It Works
+| Browser | Support |
+|---------|---------|
+| Brave, Chrome | Built in on macOS. On Linux and Windows nab uses the Python module `browser_cookie3`, which you must install |
+| Firefox | Always through `browser_cookie3` |
+| Safari | macOS only, always through `browser_cookie3` |
+| Edge, Dia | Not supported on their own. nab accepts `edge`, but reads **Chrome's** cookies |
 
-### Cookie Extraction Pipeline
+## Where a cookie goes
 
-1. **Browser detection** -- `detect_default_browser()` identifies the system default browser via macOS Launch Services
-2. **Database location** -- nab locates the cookie database for the selected browser
-3. **Decryption** (Chromium-based browsers):
-   - Retrieves the encryption key from macOS Keychain (e.g., "Brave Safe Storage")
-   - Derives the AES-128-CBC key via PBKDF2-SHA1 (salt: `saltysalt`, 1003 iterations, 16-byte key)
-   - Decrypts cookie values using AES-128-CBC with IV of 16 space bytes (`0x20`)
-   - Strips SHA-256 domain prefix for schema v24+ databases (Chrome 130+, Brave 1.70+)
-4. **Cookie injection** -- Matching cookies are formatted as a `Cookie` header and attached to the request
-5. **Profile headers** -- Browser fingerprint headers are applied alongside cookies for consistency
+nab sends a cookie only where the browser would: to the right host and path, and a secure cookie over https only. If a redirect leaves the site, the cookies are dropped. The exceptions are listed in the [getting started guide](https://github.com/MikkoParkkola/nab/blob/main/docs/getting-started.md#fetch-with-browser-cookies).
 
-### Domain Matching
+`nab fetch` does not change your browser's cookies.
 
-nab matches cookies by domain, including subdomain handling. For a request to `api.github.com`, cookies for both `.github.com` and `api.github.com` are included.
+## Keychain prompt on macOS
 
-### Cookie Scope
-
-nab only reads cookies. It never writes to or modifies your browser's cookie database. The cookies are used for a single request (or batch of requests) and are not persisted by nab.
-
-## Security Considerations
-
-- nab accesses cookie databases directly through the filesystem, which requires the same user-level file permissions as the browser itself
-- On macOS, the first access to Chromium cookie encryption keys triggers a Keychain access prompt
-- Cookie values are held in memory only for the duration of the request
-- The `--cookies none` flag disables all cookie extraction
-
-## Exporting Cookies
-
-Export cookies for external use in Netscape format:
+Brave and Chrome keep the key to their cookies in the macOS Keychain, so macOS may ask you for permission. For scripts and background jobs, forbid the prompt:
 
 ```bash
-nab cookies export github.com --cookies brave
+NAB_KEYCHAIN_INTERACTION=never nab fetch https://example.com
 ```
 
-## Troubleshooting
+nab then uses only what it can read without asking.
 
-**"No cookies found"** -- Ensure you are logged in to the site in the specified browser and that the browser is not running in private/incognito mode.
+## Export cookies
 
-**Keychain prompt on macOS** -- When nab first accesses Chromium cookie encryption keys, macOS asks for Keychain permission. Click "Always Allow" to avoid repeated prompts.
+```bash
+nab cookies export github.com --cookies brave -o cookies.txt
+```
 
-**Stale session** -- If a site returns a login page despite cookies, your session may have expired. Re-login in the browser and try again.
+The file is in Netscape format; `--format playwright` writes a Playwright storage state. Anyone who has the file can use your login, so keep it private.
 
-See also: [1Password Integration](1Password-Integration) for credential-based authentication.
+## If it does not work
+
+- **You get a login page:** log in again in the browser, then retry with that browser's name.
+- **No cookies on macOS:** give your terminal Full Disk Access in System Settings, Privacy & Security.
+- **The site logs in through a form:** see [1Password Integration](1Password-Integration).

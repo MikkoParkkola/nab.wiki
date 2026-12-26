@@ -1,121 +1,45 @@
 # 1Password Integration
 
-nab integrates with 1Password CLI (`op`) for credential lookup, auto-login with CSRF handling, TOTP/MFA support, and passkey authentication.
-
-## Prerequisites
-
-Install the 1Password CLI and authenticate:
+nab can use logins saved in 1Password. It needs the [1Password CLI](https://developer.1password.com/docs/cli/get-started/) (`op`), signed in:
 
 ```bash
-# Install
 brew install 1password-cli
-
-# Authenticate
 op signin
 ```
 
-Verify it works:
-
-```bash
-op whoami
-```
-
-## Credential Lookup
-
-Look up credentials for a URL without exposing secrets:
+## Which login matches a URL
 
 ```bash
 nab auth https://github.com
 ```
 
-This searches 1Password for matching credentials and shows: title, username, TOTP availability, and passkey credential ID (if present). Passwords are shown as `[present]` and never printed.
+This prints the title and user name. The password is shown only as `[present]`. If the login has a one-time code, **the current code is printed**, so take care when you share the output.
 
-## Auto-Login
-
-nab can automatically log in to websites using 1Password credentials:
+## Log in through a form
 
 ```bash
-# Auto-detect login form, fill credentials, submit
-nab login https://internal.company.com --1password
-
-# Save session cookies for future requests
-nab login https://internal.company.com --1password --save-session
+nab login https://example.com/login --1password
 ```
 
-The login flow:
+nab finds the login form, fills in the saved login and any hidden fields, adds a one-time code if the site asks for one, and prints the page it ends on. `--1password` is required.
 
-1. Fetches the login page
-2. Detects login form fields
-3. Retrieves credentials from 1Password
-4. Extracts hidden fields and CSRF tokens
-5. Submits the form
-6. Handles MFA/2FA challenges (TOTP auto-fill via `op`)
-7. Returns the authenticated page content
+Limits:
 
-## Fetching with 1Password
+- The login must stay on the site where it began. If the site sends you to another one to sign in, log in with your browser and use its [cookies](Cookie-Authentication).
+- nab uses a login saved for exactly this host. If it finds only one for a parent domain, it asks you first.
+- nab cannot solve a CAPTCHA, so a login page with one will usually fail.
+- `nab login` does not save the session for later commands. To stay logged in between calls, use the `login` and `fetch` tools of the [MCP server](MCP-Server) with the same `session` name.
 
-Use `--1password` with `fetch` for sites that need credentials:
+## Sites that use HTTP Basic login
 
 ```bash
-nab fetch https://internal.company.com/dashboard --1password
+nab fetch https://internal.example.com --1password
 ```
 
-## TOTP / OTP Codes
+This sends the saved login only if the site itself asks for Basic authentication, only over https, and only to the exact site the login is saved for. It does not fill in forms; use `nab login` for that. `nab fetch --help` lists when it refuses.
 
-Retrieve one-time passwords from 1Password:
+## Passkeys
 
-```bash
-nab otp github.com
-nab otp slack.com
-```
+nab does not sign in with passkeys. Use your browser for such sites.
 
-This calls `op item get --otp` to retrieve the current TOTP code for the specified domain.
-
-## MFA Handling
-
-nab detects MFA challenges during login and handles them automatically:
-
-| MFA Type | Method |
-|----------|--------|
-| TOTP | Auto-filled from 1Password |
-| SMS | Notification via Pushover/Telegram (env vars) |
-| Email | Notification via Pushover/Telegram (env vars) |
-| Push | Waits for approval |
-
-MFA notification environment variables:
-
-```bash
-export PUSHOVER_USER=your_user_key
-export PUSHOVER_TOKEN=your_app_token
-# or
-export TELEGRAM_BOT_TOKEN=your_bot_token
-export TELEGRAM_CHAT_ID=your_chat_id
-```
-
-## Passkey / WebAuthn
-
-nab supports native passkey authentication via 1Password's open-source library. When a site requires WebAuthn, nab can use passkey credentials stored in 1Password.
-
-This feature requires the `passkey` crate and is available when matching credentials include a `passkey_credential_id`.
-
-## Form Submission with CSRF
-
-The `submit` command combines 1Password with smart form handling:
-
-```bash
-nab submit https://example.com/login \
-  --1password \
-  --field "remember=true" \
-  --csrf-from "input[name=_token]"
-```
-
-This fetches the form page, extracts all hidden fields and the CSRF token, merges 1Password credentials, and submits.
-
-## MCP Server Usage
-
-The MCP server exposes 1Password features through two tools:
-
-- **`auth_lookup`** -- Search for credentials matching a URL
-- **`login`** -- Full auto-login flow
-
-See [MCP Server](MCP-Server) for configuration details.
+See also [OTP and Authentication](OTP-and-Authentication).

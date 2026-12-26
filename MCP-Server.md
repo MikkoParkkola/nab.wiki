@@ -1,10 +1,18 @@
 # MCP Server
 
-nab ships `nab-mcp`, a native Rust MCP server for integration with Claude Code and other MCP-compatible clients. It implements MCP protocol version **2025-11-25** and supports both **stdio** and **Streamable HTTP** transports.
+`nab-mcp` lets an AI client use nab through the Model Context Protocol (MCP). It is a separate program that comes with nab.
 
 ## Setup
 
-Add to your Claude Code MCP configuration (`.claude/mcp.json` or `~/.claude/mcp.json`):
+```bash
+nab mcp install --client claude-code
+nab mcp install --client cursor
+nab mcp install --dry-run
+```
+
+Without `--client` it configures Claude Desktop. `--dry-run` shows the change without writing it. An unknown client name prints the list of supported clients. Restart the client afterwards.
+
+To configure a client by hand, add this to its MCP configuration file:
 
 ```json
 {
@@ -16,200 +24,39 @@ Add to your Claude Code MCP configuration (`.claude/mcp.json` or `~/.claude/mcp.
 }
 ```
 
-The server binary is installed alongside `nab` when you install via `cargo install nab`, Homebrew, or binstall.
+Some clients use another layout, which `nab mcp install` handles for the clients it supports.
 
-### Streamable HTTP transport
+## Tools
+
+| Tool | Purpose |
+|------|---------|
+| `fetch` | Fetch a URL as markdown |
+| `fetch_batch` | Fetch several URLs at once. Skips pages that the site's robots.txt disallows |
+| `submit` | Submit a web form |
+| `login` | Log in to a site and keep the login in a named session |
+| `auth_lookup` | Check for a saved login without returning the password |
+| `analyze` | Transcribe a local audio or video file (macOS on Apple Silicon) |
+| `watch_create`, `watch_list`, `watch_remove` | Manage [URL watches](URL-Watching) |
+| `fingerprint`, `validate`, `benchmark` | Diagnostics |
+
+Your client shows each tool's parameters. Three `fetch` parameters are worth knowing: `focus` keeps the sections that match a query, `max_tokens` limits the size, and `session` keeps cookies between calls.
+
+`login` does not return the page. After a login, call `fetch` with the same `session` name. Sessions are stored encrypted in `~/.nab/sessions/`; on Windows they stay in memory only.
+
+The server also offers four prompts (`fetch-and-extract`, `multi-page-research`, `authenticated-fetch`, `match-speakers-with-hebb`) and the resources `nab://guide/quickstart`, `nab://status` and one `nab://watch/<id>` for each watch.
+
+## HTTP instead of stdio
 
 ```bash
 nab-mcp --http 127.0.0.1:8765
 ```
 
-Binds to localhost by default. Origin checks and `MCP-Protocol-Version` header validation are enforced per spec. Supports SSE resumability via `Last-Event-ID` and DELETE for session termination.
+Only local web origins are accepted. Add another with `--http-allow-origin <origin>`.
 
-## Architecture
+## Protocol versions
 
-- **Single shared client** -- All tool calls share one `AcceleratedClient` instance for connection pooling and HTTP/2 multiplexing
-- **Async Rust** -- Built on tokio with async tool handlers
-- **MCP Protocol** -- Uses `rust-mcp-sdk` with the `mcp_tool` macro for type-safe tool definitions
-- **SSRF Protection** -- The `fetch` tool validates URLs against RFC special-use address ranges
+The server speaks MCP 2025-11-25. It also answers part of 2026-07-28: calls that do not need to ask the user or the model anything. A copy built from crates.io with `cargo install nab` does not include the 2026-07-28 part. Details: [README, MCP integration](https://github.com/MikkoParkkola/nab/blob/main/README.md#mcp-integration).
 
-## Capabilities
+## If the client does not see the tools
 
-| Capability | Status |
-|-----------|--------|
-| Tools | 12 tools with structured output schemas, annotations, validation errors |
-| Prompts | 4 prompts (`fetch-and-extract`, `multi-page-research`, `authenticated-fetch`, `match-speakers-with-hebb`) |
-| Resources | 2 static + N dynamic watch resources, all subscribable |
-| Logging | `notifications/message` with RFC 5424 levels |
-| Sampling | nab calls back to the host LLM for active reading, focus extraction, form auto-fill |
-| Roots | `roots/list` queried for workspace-scoped saves |
-| Elicitation | Form mode + URL mode for OAuth/SSO |
-| Argument completion | `completion/complete` for tool args |
-| Server icons | Light + dark SVG |
-| Transports | stdio + Streamable HTTP (resumable, session-scoped) |
-
-## Available Tools
-
-### `fetch`
-
-Fetch a URL and convert to clean markdown for LLM consumption.
-
-**Parameters:**
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `url` | string | yes | URL to fetch |
-| `headers` | boolean | no | Include response headers |
-| `body` | boolean | no | Include body content (truncated to 4000 chars) |
-| `cookies` | string | no | Browser for cookies: `brave`, `chrome`, `firefox`, `safari` |
-
-**Features:**
-- Automatic content conversion by Content-Type (HTML to markdown, PDF to markdown, JSON passthrough)
-- SPA data extraction (`__NEXT_DATA__`, `__NUXT__`, `__APOLLO_STATE__`)
-- Site provider routing (Twitter, Reddit, GitHub, etc.)
-- Browser fingerprint spoofing
-- HTTP/2 multiplexing, Brotli/Zstd decompression
-
-### `fetch_batch`
-
-Fetch multiple URLs in parallel with connection pooling.
-
-**Parameters:**
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `urls` | string[] | yes | Array of URLs to fetch |
-
-All URLs are fetched concurrently. Returns status, timing, and a preview of each response.
-
-### `submit`
-
-Submit a web form with smart field extraction.
-
-**Parameters:**
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `url` | string | yes | URL of the form page |
-| `fields` | string[] | yes | Form fields as `"name=value"` pairs |
-| `csrf_selector` | string | no | CSS selector for CSRF token element |
-| `cookies` | string | no | Browser for cookies |
-
-Fetches the page, parses all forms, extracts hidden fields and CSRF tokens, merges user fields, and submits via POST. Returns the response body converted to markdown.
-
-### `login`
-
-Auto-login to a website using 1Password credentials.
-
-**Parameters:**
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `url` | string | yes | Login page URL |
-| `cookies` | string | no | Browser for cookies |
-
-Requires 1Password CLI (`op`) installed and authenticated. Detects login form, retrieves credentials, fills and submits, handles MFA/TOTP. Returns authenticated page content.
-
-### `auth_lookup`
-
-Look up credentials in 1Password for a URL.
-
-**Parameters:**
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `url` | string | yes | URL to search credentials for |
-
-Returns credential info (username, TOTP availability, passkey ID) without exposing passwords.
-
-### `fingerprint`
-
-Generate realistic browser fingerprints.
-
-**Parameters:**
-
-| Parameter | Type | Required | Default | Description |
-|-----------|------|----------|---------|-------------|
-| `count` | integer | no | 1 | Number of profiles (max 10) |
-| `browser` | string | no | `random` | Browser type: `chrome`, `firefox`, `safari`, `random` |
-
-### `validate`
-
-Run the built-in validation test suite against real websites. Tests HTTP/2, compression, TLS 1.3, and 1Password availability.
-
-No parameters.
-
-### `benchmark`
-
-Benchmark URL fetching with timing statistics.
-
-**Parameters:**
-
-| Parameter | Type | Required | Default | Description |
-|-----------|------|----------|---------|-------------|
-| `urls` | string | yes | | Comma-separated URLs |
-| `iterations` | integer | no | 3 | Iterations per URL (max 20) |
-
-### `analyze`
-
-Transcribe and diarize audio/video files locally. See [Media Transcription](Media-Transcription).
-
-**Parameters:**
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `file` | string | yes | Path to audio or video file |
-| `diarize` | boolean | no | Enable speaker diarization |
-| `language` | string | no | BCP-47 language hint |
-| `word_timestamps` | boolean | no | Include word-level timestamps |
-| `include_embeddings` | boolean | no | Export speaker embedding vectors |
-| `active_reading` | boolean | no | Use MCP sampling for reference lookups |
-
-Returns full structured output: segments with timestamps, language, duration, model, backend, and realtime factor.
-
-### `watch_create`
-
-Create a URL watch. The watch is exposed as a `nab://watch/<id>` subscribable resource. See [URL Watching](URL-Watching).
-
-**Parameters:**
-
-| Parameter | Type | Required | Default | Description |
-|-----------|------|----------|---------|-------------|
-| `url` | string | yes | | URL to monitor |
-| `interval` | string | no | `1h` | Polling interval (`5m`, `1h`, `24h`) |
-| `selector` | string | no | | CSS selector to scope diff |
-| `diff_kind` | string | no | `semantic` | `text`, `semantic`, `dom` |
-| `notify_on` | string | no | `any` | `any`, `regression`, `semantic` |
-
-### `watch_list`
-
-List all active watches with their status and last-checked timestamps.
-
-No parameters.
-
-### `watch_remove`
-
-Remove a watch by ID.
-
-**Parameters:**
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | yes | Watch ID to remove |
-
-## Typical Usage from Claude Code
-
-Once configured, Claude Code can use nab tools directly:
-
-```
-# Fetch a webpage
-Use the nab fetch tool to get https://docs.rs/nab
-
-# Batch fetch documentation
-Use nab fetch_batch to get these URLs: [url1, url2, url3]
-
-# Check credentials
-Use nab auth_lookup for https://internal.company.com
-```
-
-See also: [Getting Started](Getting-Started) | [CLI Reference](CLI-Reference)
+Run `which nab-mcp` to check that the program is on your `PATH`, then restart the client. Running `nab-mcp` in a terminal shows startup errors.
